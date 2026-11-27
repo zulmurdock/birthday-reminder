@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Birthday Reminder</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-amber-50/60 text-slate-800 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100">
+  <!-- In-page Toast Notification -->
+  <div
+    id="toast"
+    class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-2xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg ring-1 ring-slate-700 dark:bg-slate-800 dark:ring-slate-600"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <main class="mx-auto max-w-xl px-4 py-8 sm:py-12">
+    <!-- Header -->
+    <header class="mb-6">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+          Step 5 &middot; Search &amp; Dark Mode
+        </div>
+        <button
+          id="theme-toggle-btn"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
+          aria-pressed="false"
+        >
+          🌙 Dark
+        </button>
+      </div>
+      <div class="text-center">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+          🎂 Birthday Reminder
+        </h1>
+        <p class="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          Choose your reminder intervals, search and edit entries, and back up your data locally.
+        </p>
+      </div>
+    </header>
+
+    <!-- Active Reminders Banner (shown when any birthday matches an active interval) -->
+    <section
+      id="reminders-banner"
+      class="hidden rounded-2xl bg-amber-100/90 p-4 sm:p-5 ring-1 ring-amber-300/80 mb-6 dark:bg-amber-950/60 dark:ring-amber-700/70"
+      aria-live="polite"
+    >
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-lg" aria-hidden="true">🔔</span>
+        <h2 class="text-sm font-bold text-amber-950 dark:text-amber-200">Reminders Due Today</h2>
+      </div>
+      <ul id="reminders-list" class="space-y-1.5 text-sm text-amber-900 dark:text-amber-100"></ul>
+    </section>
+
+    <!-- Reminder Intervals & Notifications Settings -->
+    <section class="rounded-2xl bg-white p-5 sm:p-6 shadow-sm ring-1 ring-slate-200/80 mb-6 dark:bg-slate-900 dark:ring-slate-800">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Reminder Intervals</h2>
+          <p class="text-xs text-slate-500 mt-0.5 dark:text-slate-400">
+            Tap to toggle when you want a reminder before each birthday.
+          </p>
+        </div>
+      </div>
+
+      <div id="interval-chips" class="flex flex-wrap gap-2 mb-4"></div>
+
+      <form id="interval-form" class="flex items-center gap-2">
+        <label for="custom-days-input" class="sr-only">Custom days before</label>
+        <input
+          id="custom-days-input"
+          type="number"
+          min="0"
+          max="365"
+          placeholder="Custom days before (e.g. 5)"
+          class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:ring-amber-500/30"
+        />
+        <button
+          type="submit"
+          class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.99] dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+        >
+          Add
+        </button>
+      </form>
+      <p id="interval-feedback" class="mt-2 text-xs text-rose-600 dark:text-rose-400 hidden" role="alert"></p>
+
+      <!-- Browser Notification Controls -->
+      <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-medium text-slate-900 dark:text-slate-100">Browser Notifications</p>
+          <p id="notif-status" class="text-xs text-slate-500 mt-0.5 dark:text-slate-400">Checking permission...</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="enable-notif-btn"
+            type="button"
+            class="rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-200 dark:bg-amber-900/50 dark:text-amber-200 dark:hover:bg-amber-900/80"
+          >
+            Enable
+          </button>
+          <button
+            id="test-notif-btn"
+            type="button"
+            class="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Test Reminder
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Add / Edit Birthday Form -->
+    <section class="rounded-2xl bg-white p-5 sm:p-6 shadow-sm ring-1 ring-slate-200/80 mb-6 dark:bg-slate-900 dark:ring-slate-800">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="form-heading" class="text-base font-semibold text-slate-900 dark:text-white">Add a Birthday</h2>
+      </div>
+      <form id="birthday-form" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="name-input" class="block text-sm font-medium text-slate-700 mb-1 dark:text-slate-300">
+              Name
+            </label>
+            <input
+              id="name-input"
+              type="text"
+              required
+              placeholder="e.g. Maya"
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:ring-amber-500/30"
+            />
+          </div>
+          <div>
+            <label for="date-input" class="block text-sm font-medium text-slate-700 mb-1 dark:text-slate-300">
+              Birthday
+            </label>
+            <input
+              id="date-input"
+              type="date"
+              required
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-amber-500/30"
+            />
+          </div>
+        </div>
+        <div>
+          <label for="note-input" class="block text-sm font-medium text-slate-700 mb-1 dark:text-slate-300">
+            Gift Idea or Note <span class="text-slate-400 font-normal dark:text-slate-500">(optional)</span>
+          </label>
+          <input
+            id="note-input"
+            type="text"
+            placeholder="e.g. Loves matcha & mystery novels"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:ring-amber-500/30"
+          />
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="submit-btn"
+            type="submit"
+            class="flex-1 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-600 active:scale-[0.99]"
+          >
+            Add Birthday
+          </button>
+          <button
+            id="cancel-edit-btn"
+            type="button"
+            class="hidden rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+      <p id="form-feedback" class="mt-2.5 text-xs text-rose-600 dark:text-rose-400 hidden" role="alert"></p>
+    </section>
+
+    <!-- Saved Birthdays List + Search + Backup -->
+    <section class="rounded-2xl bg-white p-5 sm:p-6 shadow-sm ring-1 ring-slate-200/80 dark:bg-slate-900 dark:ring-slate-800">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Saved Birthdays</h2>
+          <span id="count-badge" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            0 saved
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="export-btn"
+            type="button"
+            class="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Export JSON
+          </button>
+          <button
+            id="import-btn"
+            type="button"
+            class="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            Import JSON
+          </button>
+          <input id="import-file-input" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+
+      <div class="mb-4">
+        <label for="search-input" class="sr-only">Search birthdays</label>
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search by name or gift note..."
+          class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-200 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder-slate-500 dark:focus:bg-slate-800 dark:focus:ring-amber-500/30"
+        />
+      </div>
+
+      <ul id="birthday-list" class="divide-y divide-slate-100 dark:divide-slate-800"></ul>
+
+      <div id="empty-state" class="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+        No birthdays saved yet. Add one above to try it out!
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'birthday_reminder_v1';
+    const INTERVALS_KEY = 'birthday_reminder_intervals_v1';
+    const NOTIFIED_KEY = 'birthday_reminder_notified_v1';
+    const THEME_KEY = 'birthday_reminder_theme_v1';
+    const DEFAULT_INTERVALS = [0, 1, 3, 7, 14];
+
+    const themeToggleBtn = document.getElementById('theme-toggle-btn');
+    const form = document.getElementById('birthday-form');
+    const formHeading = document.getElementById('form-heading');
+    const nameInput = document.getElementById('name-input');
+    const dateInput = document.getElementById('date-input');
+    const noteInput = document.getElementById('note-input');
+    const submitBtn = document.getElementById('submit-btn');
+    const cancelEditBtn = document.getElementById('cancel-edit-btn');
+    const formFeedback = document.getElementById('form-feedback');
+    const searchInput = document.getElementById('search-input');
+    const listEl = document.getElementById('birthday-list');
+    const emptyState = document.getElementById('empty-state');
+    const countBadge = document.getElementById('count-badge');
+
+    const remindersBanner = document.getElementById('reminders-banner');
+    const remindersList = document.getElementById('reminders-list');
+    const intervalChips = document.getElementById('interval-chips');
+    const intervalForm = document.getElementById('interval-form');
+    const customDaysInput = document.getElementById('custom-days-input');
+    const intervalFeedback = document.getElementById('interval-feedback');
+
+    const notifStatus = document.getElementById('notif-status');
+    const enableNotifBtn = document.getElementById('enable-notif-btn');
+    const testNotifBtn = document.getElementById('test-notif-btn');
+    const exportBtn = document.getElementById('export-btn');
+    const importBtn = document.getElementById('import-btn');
+    const importFileInput = document.getElementById('import-file-input');
+    const toastEl = document.getElementById('toast');
+
+    let toastTimer = null;
+    let editingId = null;
+
+    // 1. Load & Save with localStorage (wrapped in try/catch for safety)
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (err) {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) {
+        // Ignore storage errors in restricted environments
+      }
+    }
+
+    // Theme (Dark / Light Mode)
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      themeToggleBtn.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+      themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+    }
+
+    let isDarkMode = loadJSON(THEME_KEY, false);
+    applyTheme(Boolean(isDarkMode));
+
+    themeToggleBtn.addEventListener('click', () => {
+      isDarkMode = !isDarkMode;
+      applyTheme(isDarkMode);
+      saveJSON(THEME_KEY, isDarkMode);
+    });
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 3500);
+    }
+
+    // 2. Calculate days until the next birthday
+    function daysUntilBirthday(dateStr) {
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+      const month = parts[1] - 1; // JS months are 0-11
+      const day = parts[2];
+
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      let next = new Date(now.getFullYear(), month, day);
+
+      if (next < today) {
+        next = new Date(now.getFullYear() + 1, month, day);
+      }
+
+      const msPerDay = 1000 * 60 * 60 * 24;
+      return Math.round((next - today) / msPerDay);
+    }
+
+    function formatDisplayDate(dateStr) {
+      const parts = dateStr.split('-').map(Number);
+      const date = new Date(parts[0], parts[1] - 1, parts[2]);
+      return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatCountdown(days) {
+      if (days === 0) return 'Today! 🎉';
+      if (days === 1) return 'Tomorrow';
+      return `In ${days} days`;
+    }
+
+    function formatIntervalLabel(days) {
+      if (days === 0) return 'On the day';
+      if (days === 1) return '1 day before';
+      return `${days} days before`;
+    }
+
+    // 3. State: Birthdays + Reminder Intervals
+    let birthdays = loadJSON(STORAGE_KEY, []);
+    let intervalState = loadJSON(INTERVALS_KEY, {
+      available: [...DEFAULT_INTERVALS],
+      active: [0, 1, 7]
+    });
+
+    function saveIntervals() {
+      saveJSON(INTERVALS_KEY, intervalState);
+    }
+
+    function resetFormMode() {
+      editingId = null;
+      formHeading.textContent = 'Add a Birthday';
+      submitBtn.textContent = 'Add Birthday';
+      cancelEditBtn.classList.add('hidden');
+      formFeedback.classList.add('hidden');
+      form.reset();
+    }
+
+    function startEdit(person) {
+      editingId = person.id;
+      formHeading.textContent = `Editing ${person.name}`;
+      nameInput.value = person.name;
+      dateInput.value = person.date;
+      noteInput.value = person.note || '';
+      submitBtn.textContent = 'Save Changes';
+      cancelEditBtn.classList.remove('hidden');
+      formFeedback.classList.add('hidden');
+      nameInput.focus();
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    cancelEditBtn.addEventListener('click', resetFormMode);
+
+    // 4. Browser Notification Helpers
+    function updateNotifStatus() {
+      if (!('Notification' in window)) {
+        notifStatus.textContent = 'Not supported in this preview (in-app banner still works).';
+        enableNotifBtn.disabled = true;
+        enableNotifBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        return;
+      }
+
+      if (Notification.permission === 'granted') {
+        notifStatus.textContent = 'Enabled — you will get alerts for due reminders.';
+        enableNotifBtn.textContent = 'Enabled ✓';
+        enableNotifBtn.disabled = true;
+        enableNotifBtn.classList.add('opacity-60', 'cursor-default');
+      } else if (Notification.permission === 'denied') {
+        notifStatus.textContent = 'Blocked in browser settings (in-app banner still works).';
+        enableNotifBtn.textContent = 'Blocked';
+        enableNotifBtn.disabled = true;
+        enableNotifBtn.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        notifStatus.textContent = 'Off — click Enable to allow desktop/mobile alerts.';
+      }
+    }
+
+    function sendNotification(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body });
+          return true;
+        } catch (err) {
+          // Fall back to toast if Notification constructor is restricted
+        }
+      }
+      showToast(`${title}: ${body}`);
+      return false;
+    }
+
+    function notifyDueRemindersOnceToday(dueReminders) {
+      if (dueReminders.length === 0) return;
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const alreadyNotified = loadJSON(NOTIFIED_KEY, {});
+      let changed = false;
+
+      dueReminders.forEach((person) => {
+        const key = `${todayKey}:${person.id}:${person.daysLeft}`;
+        if (!alreadyNotified[key]) {
+          const msg =
+            person.daysLeft === 0
+              ? `It's ${person.name}'s birthday today! 🎉`
+              : `${person.name}'s birthday is ${formatCountdown(person.daysLeft).toLowerCase()}.`;
+          sendNotification('🎂 Birthday Reminder', msg);
+          alreadyNotified[key] = true;
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        saveJSON(NOTIFIED_KEY, alreadyNotified);
+      }
+    }
+
+    enableNotifBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        showToast('Browser notifications are unavailable here, using in-app alerts.');
+        return;
+      }
+      try {
+        const result = await Notification.requestPermission();
+        updateNotifStatus();
+        if (result === 'granted') {
+          showToast('Notifications enabled!');
+          renderList();
+        } else {
+          showToast('Notifications not enabled — in-app reminders are still active.');
+        }
+      } catch (err) {
+        showToast('Could not request notification permission in this view.');
+      }
+    });
+
+    testNotifBtn.addEventListener('click', () => {
+      sendNotification('🎂 Birthday Reminder Test', 'Your reminders are working!');
+    });
+
+    // 5. Export / Import Backup
+    exportBtn.addEventListener('click', () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        birthdays,
+        intervals: intervalState
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'birthdays-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${birthdays.length} birthday(s).`);
+    });
+
+    importBtn.addEventListener('click', () => {
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const incomingList = Array.isArray(parsed) ? parsed : parsed.birthdays;
+          if (!Array.isArray(incomingList)) {
+            showToast('Invalid backup file format.');
+            return;
+          }
+
+          const existingIds = new Set(birthdays.map((b) => b.id));
+          let addedCount = 0;
+
+          incomingList.forEach((item) => {
+            if (!item || typeof item.name !== 'string' || typeof item.date !== 'string') return;
+            const id = item.id && !existingIds.has(item.id)
+              ? item.id
+              : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+            existingIds.add(id);
+            birthdays.push({
+              id,
+              name: item.name.trim(),
+              date: item.date,
+              note: typeof item.note === 'string' ? item.note.trim() : ''
+            });
+            addedCount += 1;
+          });
+
+          if (parsed.intervals && Array.isArray(parsed.intervals.available) && Array.isArray(parsed.intervals.active)) {
+            intervalState = parsed.intervals;
+            saveIntervals();
+            renderIntervals();
+          }
+
+          saveJSON(STORAGE_KEY, birthdays);
+          renderList();
+          showToast(`Imported ${addedCount} birthday(s).`);
+        } catch (err) {
+          showToast('Could not read that JSON file.');
+        } finally {
+          importFileInput.value = '';
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    function renderIntervals() {
+      const sorted = [...intervalState.available].sort((a, b) => a - b);
+      intervalChips.innerHTML = '';
+
+      sorted.forEach((days) => {
+        const isActive = intervalState.active.includes(days);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isActive
+          ? 'inline-flex items-center gap-1.5 rounded-full bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-600'
+          : 'inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700';
+        btn.textContent = formatIntervalLabel(days);
+        btn.setAttribute('aria-pressed', String(isActive));
+
+        btn.addEventListener('click', () => {
+          if (intervalState.active.includes(days)) {
+            intervalState.active = intervalState.active.filter((d) => d !== days);
+          } else {
+            intervalState.active.push(days);
+          }
+          saveIntervals();
+          renderIntervals();
+          renderList();
+        });
+
+        intervalChips.appendChild(btn);
+      });
+    }
+
+    // 6. Render Active Reminders Banner + Filtered & Sorted Birthdays List
+    function renderList() {
+      const activeSet = new Set(intervalState.active);
+      const sorted = [...birthdays]
+        .map((item) => ({ ...item, daysLeft: daysUntilBirthday(item.date) }))
+        .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
+
+      const dueReminders = sorted.filter(
+        (person) => person.daysLeft !== null && activeSet.has(person.daysLeft)
+      );
+
+      remindersList.innerHTML = '';
+      if (dueReminders.length > 0) {
+        remindersBanner.classList.remove('hidden');
+        dueReminders.forEach((person) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between gap-2';
+          const text = document.createElement('span');
+          const strong = document.createElement('strong');
+          strong.textContent = person.name;
+          text.appendChild(strong);
+          const noteSuffix = person.note ? ` · Gift note: ${person.note}` : '';
+          text.appendChild(
+            document.createTextNode(
+              person.daysLeft === 0
+                ? ` — Birthday is today! 🎉${noteSuffix}`
+                : ` — ${formatCountdown(person.daysLeft)} (${formatIntervalLabel(person.daysLeft)})${noteSuffix}`
+            )
+          );
+          li.appendChild(text);
+          remindersList.appendChild(li);
+        });
+        notifyDueRemindersOnceToday(dueReminders);
+      } else {
+        remindersBanner.classList.add('hidden');
+      }
+
+      const query = searchInput.value.trim().toLowerCase();
+      const filtered = query
+        ? sorted.filter(
+            (person) =>
+              person.name.toLowerCase().includes(query) ||
+              (person.note && person.note.toLowerCase().includes(query))
+          )
+        : sorted;
+
+      countBadge.textContent = `${sorted.length} saved`;
+      listEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.textContent =
+          sorted.length === 0
+            ? 'No birthdays saved yet. Add one above to try it out!'
+            : 'No birthdays match your search.';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      filtered.forEach((person) => {
+        const isReminderDue = person.daysLeft !== null && activeSet.has(person.daysLeft);
+        const li = document.createElement('li');
+        li.className = 'flex items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0';
+
+        const info = document.createElement('div');
+        const nameRow = document.createElement('div');
+        nameRow.className = 'flex items-center gap-2 flex-wrap';
+
+        const nameEl = document.createElement('p');
+        nameEl.className = 'font-medium text-slate-900 dark:text-slate-100 text-sm sm:text-base';
+        nameEl.textContent = person.name;
+        nameRow.appendChild(nameEl);
+
+        if (isReminderDue) {
+          const bellTag = document.createElement('span');
+          bellTag.className = 'rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200';
+          bellTag.textContent = '🔔 Reminder';
+          nameRow.appendChild(bellTag);
+        }
+
+        const dateEl = document.createElement('p');
+        dateEl.className = 'text-xs text-slate-500 dark:text-slate-400 mt-0.5';
+        dateEl.textContent = formatDisplayDate(person.date);
+
+        info.appendChild(nameRow);
+        info.appendChild(dateEl);
+
+        if (person.note) {
+          const noteEl = document.createElement('p');
+          noteEl.className = 'text-xs text-slate-600 dark:text-slate-300 mt-1';
+          noteEl.textContent = `🎁 ${person.note}`;
+          info.appendChild(noteEl);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'flex items-center gap-1.5 sm:gap-2 shrink-0';
+
+        const badge = document.createElement('span');
+        const isToday = person.daysLeft === 0;
+        badge.className = isToday || isReminderDue
+          ? 'rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
+          : 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+        badge.textContent = formatCountdown(person.daysLeft);
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => startEdit(person));
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'rounded-lg px-2 py-1 text-xs font-medium text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition dark:text-slate-500 dark:hover:bg-rose-950/60 dark:hover:text-rose-400';
+        removeBtn.textContent = 'Remove';
+        removeBtn.addEventListener('click', () => {
+          birthdays = birthdays.filter((item) => item.id !== person.id);
+          if (editingId === person.id) {
+            resetFormMode();
+          }
+          saveJSON(STORAGE_KEY, birthdays);
+          renderList();
+        });
+
+        actions.appendChild(badge);
+        actions.appendChild(editBtn);
+        actions.appendChild(removeBtn);
+
+        li.appendChild(info);
+        li.appendChild(actions);
+        listEl.appendChild(li);
+      });
+    }
+
+    searchInput.addEventListener('input', renderList);
+
+    intervalForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const raw = customDaysInput.value.trim();
+      const days = Number(raw);
+
+      if (raw === '' || Number.isNaN(days) || !Number.isInteger(days) || days < 0 || days > 365) {
+        intervalFeedback.textContent = 'Enter a whole number between 0 and 365.';
+        intervalFeedback.classList.remove('hidden');
+        return;
+      }
+
+      intervalFeedback.classList.add('hidden');
+      if (!intervalState.available.includes(days)) {
+        intervalState.available.push(days);
+      }
+      if (!intervalState.active.includes(days)) {
+        intervalState.active.push(days);
+      }
+
+      saveIntervals();
+      renderIntervals();
+      renderList();
+      intervalForm.reset();
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const date = dateInput.value;
+      const note = noteInput.value.trim();
+
+      if (!name || !date) {
+        formFeedback.textContent = 'Please enter both a name and a birthday.';
+        formFeedback.classList.remove('hidden');
+        return;
+      }
+
+      formFeedback.classList.add('hidden');
+
+      if (editingId) {
+        birthdays = birthdays.map((item) =>
+          item.id === editingId ? { ...item, name, date, note } : item
+        );
+        showToast(`Updated ${name}'s birthday.`);
+      } else {
+        birthdays.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name,
+          date,
+          note
+        });
+      }
+
+      saveJSON(STORAGE_KEY, birthdays);
+      resetFormMode();
+      renderList();
+      nameInput.focus();
+    });
+
+    updateNotifStatus();
+    renderIntervals();
+    renderList();
+  </script>
+</body>
+</html>
