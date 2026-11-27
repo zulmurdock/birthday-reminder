@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Birthday Reminder</title>
+  <meta name="theme-color" content="#f59e0b" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script>
     tailwind.config = { darkMode: 'class' };
@@ -33,14 +37,23 @@
         <div class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
           Step 5 &middot; Search &amp; Dark Mode
         </div>
-        <button
-          id="theme-toggle-btn"
+                <div class="flex items-center gap-2">
+          <button
+            id="install-app-btn"
+            type="button"
+            class="hidden inline-flex items-center gap-1 rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-600"
+          >
+            📲 Install App
+          </button>
+          <button
+            id="theme-toggle-btn"
           type="button"
           class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-700"
           aria-pressed="false"
         >
           🌙 Dark
         </button>
+        </div>
       </div>
       <div class="text-center">
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -454,7 +467,40 @@
       }
       try {
         const result = await Notification.requestPermission();
-        updateNotifStatus();
+    
+    // 7. PWA Install Prompt & Offline Service Worker
+    const installAppBtn = document.getElementById('install-app-btn');
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      installAppBtn.classList.remove('hidden');
+    });
+
+    installAppBtn.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        showToast('Birthday Reminder installed!');
+      }
+      deferredInstallPrompt = null;
+      installAppBtn.classList.add('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installAppBtn.classList.add('hidden');
+      deferredInstallPrompt = null;
+    });
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    updateNotifStatus();
         if (result === 'granted') {
           showToast('Notifications enabled!');
           renderList();
